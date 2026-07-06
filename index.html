@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>일차함수 보물 탐험 (Ver 4.0)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Jua&display=swap" rel="stylesheet">
+    <style>
+        body { 
+            font-family: 'Gaegu', 'Jua', 'Malgun Gothic', sans-serif; 
+            background-color: #fff9e6; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            min-height: 100vh; 
+            margin: 0;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+        h1 { 
+            font-family: 'Jua', sans-serif; 
+            color: #ff6f61; 
+            font-size: 36px; 
+            margin: 5px 0;
+            text-shadow: 2px 2px 0px #fff, 4px 4px 0px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        #scoreboard {
+            display: flex;
+            gap: 20px;
+            font-family: 'Jua', sans-serif;
+            font-size: 20px;
+            color: #4a3728;
+            margin-bottom: 10px;
+            background: #ffeaa7;
+            padding: 8px 20px;
+            border-radius: 20px;
+            border: 3px solid #6d5c4c;
+        }
+        .status-val { color: #ff6f61; }
+        .desc {
+            font-size: 18px;
+            color: #4a3728;
+            margin-bottom: 15px;
+            font-weight: bold;
+            text-align: center;
+            padding: 0 10px;
+        }
+        
+        /* 모바일 대응 반응형 게임 컨테이너 */
+        #game-container { 
+            position: relative; 
+            width: 100%;
+            max-width: 600px; 
+            aspect-ratio: 1 / 1;
+            background-color: #ffffff; 
+            border: 4px solid #6d5c4c; 
+            border-radius: 20px;
+            box-shadow: 0px 10px 20px rgba(109,92,76,0.3); 
+            overflow: hidden;
+        }
+        canvas { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%;
+        }
+        
+        /* 대기 화면 및 엔딩 화면 */
+        .overlay-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(255, 249, 230, 0.98);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 10;
+            text-align: center;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .overlay-screen h2 { font-family: 'Jua', sans-serif; font-size: 38px; color: #ff6f61; margin: 0 0 15px 0; }
+        .overlay-screen p { font-size: 24px; color: #4a3728; font-weight: bold; margin: 8px 0; }
+
+        #controls { 
+            margin-top: 15px; 
+            display: flex; 
+            gap: 8px; 
+            align-items: center; 
+            background: white;
+            padding: 10px 20px;
+            border-radius: 50px;
+            border: 3px solid #ffd166;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            max-width: 90%;
+            justify-content: center;
+        }
+        label { font-size: 24px; font-weight: bold; color: #ff6f61; }
+        input[type="text"] { 
+            padding: 8px 15px; 
+            font-size: 18px; 
+            font-family: 'Jua', sans-serif;
+            border: 3px solid #ffb703; 
+            border-radius: 30px; 
+            width: 140px; 
+            text-align: center;
+            color: #023047;
+            outline: none;
+        }
+        button { 
+            padding: 8px 18px; 
+            font-size: 18px; 
+            font-family: 'Jua', sans-serif;
+            cursor: pointer; 
+            background-color: #4caf50; 
+            color: white; 
+            border: none; 
+            border-radius: 30px; 
+            box-shadow: 0 4px 0 #2e7d32;
+            transition: all 0.1s; 
+        }
+        button:active { transform: translateY(4px); box-shadow: none; }
+        #next-btn { background-color: #2196f3; box-shadow: 0 4px 0 #1565c0; display: none; }
+        #message { margin-top: 15px; font-size: 24px; font-family: 'Jua', sans-serif; font-weight: bold; min-height: 1.5em; text-align: center; }
+        .success { color: #4caf50; }
+        .error { color: #f44336; }
+    </style>
+</head>
+<body>
+
+    <h1>💎 일차함수 보물 탐험 💎</h1>
+    
+    <div id="scoreboard">
+        <div>스테이지: <span id="stage-txt" class="status-val">1 / 5</span></div>
+        <div>현재 점수: <span id="score-txt" class="status-val">0</span> 점</div>
+    </div>
+
+    <div class="desc">두 보물을 동시에 꿰뚫는 일차함수 지도 식(y = ax + b)을 완성해줘!</div>
+    
+    <div id="game-container">
+        <!-- 캔버스 실제 크기는 600 고정, CSS가 화면 크기에 맞춰 축소함 (좌표 안 깨짐) -->
+        <canvas id="gridCanvas" width="600" height="600"></canvas>
+        <canvas id="gameCanvas" width="600" height="600"></canvas>
+        <canvas id="effectCanvas" width="600" height="600"></canvas>
+        
+        <!-- [신규] 게임 시작 대기 화면 -->
+        <div id="start-screen" class="overlay-screen">
+            <h2>🧭 탐험 대기실 🧭</h2>
+            <p>준비가 완료되면 시작 버튼을 누르세요!</p>
+            <p style="font-size: 18px; color: #888; margin-bottom: 25px;">※ 시작하는 순간부터 타이머가 작동합니다.</p>
+            <button onclick="startGame()" style="background-color: #ff6f61; box-shadow: 0 4px 0 #d44b3e; font-size: 26px; padding: 12px 35px;">탐험 시작! 🚀</button>
+        </div>
+
+        <!-- 엔딩 팝업 스크린 (시간 추가) -->
+        <div id="result-screen" class="overlay-screen" style="display: none;">
+            <h2>🎉 탐험 종료! 🎉</h2>
+            <p>최종 기록</p>
+            <p style="font-size: 45px; color: #4caf50; margin: 10px 0;" id="final-score">0 점</p>
+            <p style="font-size: 24px; color: #2196f3; margin-bottom: 20px;" id="final-time">걸린 시간: 0분 0초</p>
+            <button onclick="restartGame()" style="background-color: #ff9800; box-shadow: 0 4px 0 #e65100;">다시 도전하기 🔄</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <label for="formula">y = </label>
+        <input type="text" id="formula" placeholder="ex) 2x + 1">
+        <button id="shoot-btn" onclick="checkFormula()">보물 획득! 🚀</button>
+        <button id="next-btn" onclick="nextStage()">다음 스테이지 ➡️</button>
+    </div>
+
+    <div id="message"></div>
+
+    <script>
+        const gridCanvas = document.getElementById('gridCanvas');
+        const gridCtx = gridCanvas.getContext('2d');
+        const gameCanvas = document.getElementById('gameCanvas');
+        const gameCtx = gameCanvas.getContext('2d');
+        const effectCanvas = document.getElementById('effectCanvas');
+        const effectCtx = effectCanvas.getContext('2d');
+        const messageEl = document.getElementById('message');
+        const nextBtn = document.getElementById('next-btn');
+        const shootBtn = document.getElementById('shoot-btn');
+        
+        const WIDTH = 600;
+        const HEIGHT = 600;
+        const GRID_SIZE = 30; 
+        const CENTER_X = WIDTH / 2;
+        const CENTER_Y = HEIGHT / 2;
+
+        let treasures = [];
+        let currentTarget = { a: 0, b: 0 }; 
+        let currentLine = null; 
+        let particles = [];
+        let animationFrameId;
+        
+        let score = 0;
+        let currentStageNum = 1;
+        const TOTAL_STAGES = 5;
+
+        // 타이머용 변수
+        let startTime = 0;
+        let endTime = 0;
+
+        const imgTreasure = new Image();
+        imgTreasure.src = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiPgogIDxwYXRoIGQ9Ik0xNSA0NWg3MHY0MEgxNXoiIHRmaWxsPSIjOEI1QTJCIiBzdHJva2U9IiM0QTJFMUIiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNSA0NWMwLTE1IDEwLTI1IDM1LTI1czM1IDEwIDM1IDI1SDE1eiIgZmlsbD0iI0NENDUzRiIgc3Ryb2tlPSIjNEEyRTFCIiBzdHJva2Utd2lkdGg9IjMiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KICA8cGF0aCBkPSJNMTUgNDVoNzB2NkgxNXoiIHRmaWxsPSIjQTA1MjJEIi8+CiAgPHJlY3QgeD0iNDIiIHk9IjQwIiB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHJ4PSIzIiBmaWxsPSIjRkZEMzAwIiBzdHJva2U9IiM0QTJFMUIiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxjaXJjbGUgY3g9IjUwIiBjeT0iNDgiIHI9IjMiIHRmaWxsPSIjMzMzIi8+CiAgPHBhdGggZD0iTTMwIDIxdjY0TTcwIDIxdjY0IiBzdHJva2U9IiNGRkQzMDAiIHN0cm9rZS13aWR0aD0iNCIgc3Ryb2tlLWxpbmVjY2FwPSJyb3VuZCIgb3BhY2l0eT0iMC43Ii8+Cjwvc3ZnPg==";
+
+        const imgAcquired = new Image();
+        imgAcquired.src = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiB3aWR0aD0iNDAiIGhlaWdodD0iNDAiPgogIDxwYXRoIGQ9Ik0xNSA1NWg3MHYzMEgxNXoiIHRmaWxsPSIjNWMzYTFjIiBzdHJva2U9IiMyZDFjMGUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xNSAzNWMwLTUgNS0xMCAxNS0xMGg0MGMxMCAwIDE1IDUgMTUgMTB2MTBIMTVWMzV6IiBmaWxsPSIjOEI1QTJCIiBzdHJva2U9IiMyZDFjMGUiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgdHJhbnNmb3JtPSJyb3RhdGUoLTIwIDUwIDM1KSIvPgogIDxjaXJjbGUgY3g9IjUwIiBjeT0iNTAiIHI9IjI1IiBmaWxsPSJub25lIiBzdHJva2U9IiNGRkQzMDAiIHN0cm9rZS13aWR0aD0iMyIgc3Ryb2tlLWRhc2hhcnJheT0iNSw1Ii8+CiAgPHBhdGggZD0iTTUwIDE1bDMgNyA3IDMtNyAzLTMgNy0zLTctNy0zIDctM3oiIHRmaWxsPSIjRkZEMzAwIi8+CiAgPHBhdGggZD0iTTI1IDQwbDIgNCA0IDUtNCAyLTIgNC0yLTQtNC0yIDQtMnoiIHRmaWxsPSIjRkZEMzAwIi8+CiAgPHBhdGggZD0iTTc1IDQ1bDIgNCA0IDUtNCAyLTIgNC0yLTQtNC0yIDQtMnoiIHRmaWxsPSIjRkZEMzAwIi8+Cjwvc3ZnPg==";
+
+        // [변경] 유저가 시작 버튼을 눌러야 게임이 시동되도록 분리
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            startTime = Date.now(); // 타이머 시작 측정
+            drawGrid();             // 로딩 완료 후 안전하게 좌표평면 드로잉
+            generateIntegerStage();
+        }
+
+        function generateIntegerStage() {
+            let a = 0, b = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+            let isValid = false;
+
+            while (!isValid) {
+                a = Math.floor(Math.random() * 5) - 2; 
+                if (a === 0) a = 1; 
+                b = Math.floor(Math.random() * 7) - 3; 
+
+                x1 = Math.floor(Math.random() * 3) + 1;  
+                x2 = Math.floor(Math.random() * 3) - 3;  
+
+                y1 = a * x1 + b;
+                y2 = a * x2 + b;
+
+                if (y1 >= -6 && y1 <= 6 && y2 >= -6 && y2 <= 6 && y1 !== y2) {
+                    isValid = true;
+                }
+            }
+
+            currentTarget = { a, b };
+            currentLine = null; 
+
+            treasures = [
+                { x: x1, y: y1, name: '보물 A', acquired: false },
+                { x: x2, y: y2, name: '보물 B', acquired: false }
+            ];
+            
+            document.getElementById('formula').value = '';
+            messageEl.textContent = '';
+            nextBtn.style.display = 'none';
+            shootBtn.style.display = 'inline-block';
+            effectCtx.clearRect(0, 0, WIDTH, HEIGHT);
+            
+            document.getElementById('stage-txt').textContent = `${currentStageNum} / ${TOTAL_STAGES}`;
+            document.getElementById('score-txt').textContent = score;
+            
+            drawGame();
+        }
+
+        function drawGrid() {
+            gridCtx.clearRect(0, 0, WIDTH, HEIGHT);
+            gridCtx.strokeStyle = '#e2ece9';
+            gridCtx.lineWidth = 1;
+            for (let x = 0; x <= WIDTH; x += GRID_SIZE) {
+                gridCtx.beginPath(); gridCtx.moveTo(x, 0); gridCtx.lineTo(x, HEIGHT); gridCtx.stroke();
+            }
+            for (let y = 0; y <= HEIGHT; y += GRID_SIZE) {
+                gridCtx.beginPath(); gridCtx.moveTo(0, y); gridCtx.lineTo(WIDTH, y); gridCtx.stroke();
+            }
+            gridCtx.strokeStyle = '#6d5c4c';
+            gridCtx.lineWidth = 3;
+            gridCtx.beginPath(); gridCtx.moveTo(0, CENTER_Y); gridCtx.lineTo(WIDTH, CENTER_Y); gridCtx.stroke();
+            gridCtx.beginPath(); gridCtx.moveTo(CENTER_X, 0); gridCtx.lineTo(CENTER_X, HEIGHT); gridCtx.stroke();
+
+            gridCtx.fillStyle = '#4a3728';
+            gridCtx.font = 'bold 13px Jua';
+            for (let i = -9; i <= 9; i++) {
+                if (i === 0) continue;
+                gridCtx.fillText(i, CENTER_X + i * GRID_SIZE - 5, CENTER_Y + 15);
+                gridCtx.fillText(i, CENTER_X - 18, CENTER_Y - i * GRID_SIZE + 5);
+            }
+        }
+
+        function drawGame() {
+            gameCtx.clearRect(0, 0, WIDTH, HEIGHT);
+
+            if (currentLine) {
+                gameCtx.strokeStyle = '#2bc475'; 
+                gameCtx.lineWidth = 5;
+                gameCtx.setLineDash([8, 4]); 
+                gameCtx.beginPath();
+                const start = toScreen(-10, currentLine.a * (-10) + currentLine.b);
+                const end = toScreen(10, currentLine.a * (10) + currentLine.b);
+                gameCtx.moveTo(start.x, start.y);
+                gameCtx.lineTo(end.x, end.y);
+                gameCtx.stroke();
+                gameCtx.setLineDash([]); 
+            }
+
+            treasures.forEach(t => {
+                const screenX = CENTER_X + (t.x * GRID_SIZE);
+                const screenY = CENTER_Y - (t.y * GRID_SIZE);
+                const img = t.acquired ? imgAcquired : imgTreasure;
+                
+                if (img.complete) {
+                    gameCtx.drawImage(img, screenX - 20, screenY - 20, 40, 40);
+                } else {
+                    img.onload = function() { gameCtx.drawImage(img, screenX - 20, screenY - 20, 40, 40); };
+                }
+
+                const labelText = `${t.name} (${t.x}, ${t.y})`;
+                gameCtx.font = 'bold 17px Gaegu';
+                const textWidth = gameCtx.measureText(labelText).width;
+
+                gameCtx.fillStyle = 'rgba(255, 255, 255, 0.9)'; 
+                gameCtx.strokeStyle = '#6d5c4c';
+                gameCtx.lineWidth = 1.5;
+                
+                const boxW = textWidth + 14;
+                const boxH = 24;
+                const boxX = screenX - (boxW / 2);
+                const boxY = screenY - 45;
+                
+                gameCtx.beginPath();
+                gameCtx.roundRect(boxX, boxY, boxW, boxH, 8);
+                gameCtx.fill();
+                gameCtx.stroke();
+
+                gameCtx.fillStyle = '#4a3728';
+                gameCtx.textAlign = 'center';
+                gameCtx.fillText(labelText, screenX, screenY - 28);
+                gameCtx.textAlign = 'left'; 
+            });
+        }
+
+        function toScreen(mathX, mathY) {
+            return { x: CENTER_X + (mathX * GRID_SIZE), y: CENTER_Y - (mathY * GRID_SIZE) };
+        }
+
+        function checkFormula() {
+            const formulaInput = document.getElementById('formula').value.replace(/\s+/g, '');
+            messageEl.textContent = '';
+
+            let a = 0, b = 0;
+            try {
+                const match = formulaInput.match(/^([-+]?\d*)x?([-+]?\d*)?$/);
+                if (!match) throw new Error("식 형식이 이상해요! 다시 확인해봐요 😊");
+
+                if (formulaInput.includes('x')) {
+                    if (match[1] === '' || match[1] === '+') a = 1;
+                    else if (match[1] === '-') a = -1;
+                    else a = parseInt(match[1]);
+                    b = match[2] ? parseInt(match[2]) : 0;
+                } else {
+                    a = 0;
+                    b = parseInt(match[1]);
+                }
+
+                if (isNaN(a) || isNaN(b)) throw new Error("계수와 상수항을 정확한 정수로 써주세요!");
+
+                currentLine = { a, b };
+                let hitCount = 0;
+
+                treasures.forEach(t => {
+                    if (t.y === a * t.x + b) {
+                        if (!t.acquired) {
+                            t.acquired = true;
+                            createExplosion(CENTER_X + t.x * GRID_SIZE, CENTER_Y - t.y * GRID_SIZE);
+                        }
+                        hitCount++;
+                    } else {
+                        t.acquired = false;
+                    }
+                });
+
+                drawGame();
+
+                if (hitCount === treasures.length) {
+                    score += 100; 
+                    document.getElementById('score-txt').textContent = score;
+                    messageEl.textContent = "🎉 대성공!! +100점을 획득했습니다!";
+                    messageEl.className = 'success';
+                    shootBtn.style.display = 'none';
+                    nextBtn.style.display = 'inline-block';
+                    
+                    if(currentStageNum === TOTAL_STAGES) {
+                        nextBtn.textContent = "최종 결과 보기 🏆";
+                    } else {
+                        nextBtn.textContent = "다음 스테이지 ➡️";
+                    }
+                } else {
+                    score = Math.max(0, score - 10); 
+                    document.getElementById('score-txt').textContent = score;
+                    if (hitCount > 0) {
+                        messageEl.textContent = "🧭 아까워요! 보물 1개만 스쳤어요. (-10점)";
+                    } else {
+                        messageEl.textContent = "😢 보물 상자를 완전히 비껴갔어요! 다시 풀어보세요. (-10점)";
+                    }
+                    messageEl.className = 'error';
+                }
+
+            } catch (e) {
+                messageEl.textContent = e.message;
+                messageEl.className = 'error';
+                currentLine = null; 
+                drawGame();
+            }
+        }
+
+        function createExplosion(x, y) {
+            for (let i = 0; i < 35; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 10,
+                    vy: (Math.random() - 0.5) * 10,
+                    radius: Math.random() * 5 + 2,
+                    color: `hsl(${Math.random() * 60 + 35}, 100%, 60%)`, 
+                    alpha: 1,
+                    life: Math.random() * 25 + 25
+                });
+            }
+            if (!animationFrameId) updateParticles();
+        }
+
+        function updateParticles() {
+            effectCtx.clearRect(0, 0, WIDTH, HEIGHT);
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 1 / p.life;
+                effectCtx.fillStyle = p.color;
+                effectCtx.globalAlpha = p.alpha;
+                effectCtx.beginPath();
+                effectCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                effectCtx.fill();
+                if (p.alpha <= 0) particles.splice(i, 1);
+            }
+            effectCtx.globalAlpha = 1;
+            if (particles.length > 0) {
+                animationFrameId = requestAnimationFrame(updateParticles);
+            } else {
+                animationFrameId = null;
+            }
+        }
+
+        function nextStage() {
+            if (currentStageNum < TOTAL_STAGES) {
+                currentStageNum++;
+                generateIntegerStage();
+            } else {
+                // 게임 끝난 시각 기록 및 연산
+                endTime = Date.now();
+                const totalSeconds = Math.floor((endTime - startTime) / 1000);
+                const minutes = Math.floor(totalSeconds / 60);
+                const seconds = totalSeconds % 60;
+
+                document.getElementById('final-score').textContent = `${score} 점`;
+                document.getElementById('final-time').textContent = `클리어 시간: ${minutes}분 ${seconds}초`;
+                document.getElementById('result-screen').style.display = 'flex';
+            }
+        }
+
+        function restartGame() {
+            score = 0;
+            currentStageNum = 1;
+            document.getElementById('result-screen').style.display = 'none';
+            document.getElementById('start-screen').style.display = 'flex';
+            nextBtn.textContent = "다음 스테이지 ➡️";
+        }
+    </script>
+</body>
+</html>
